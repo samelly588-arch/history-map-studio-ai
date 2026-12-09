@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -21,61 +22,61 @@ header {
   border-bottom: 1px solid #354653;
 }
 
-h2 {
-  margin: 0;
-  font-size: 20px;
-  letter-spacing: 1px;
-}
-
-header p {
-  margin: 6px 0 0;
-  color: #aab9c5;
-  font-size: 12px;
-}
+h2 { margin: 0; font-size: 20px; letter-spacing: 1px; }
+header p { margin: 6px 0 0; color: #aab9c5; font-size: 12px; }
 
 #map {
   width: 100%;
-  height: 65vh;
-  min-height: 360px;
-  position: relative;
+  height: 58vh;
+  min-height: 340px;
 }
 
-#map canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
+#map canvas { display: block; }
+
+.panel { padding: 12px; }
 
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 9px;
-  padding: 14px;
+  gap: 8px;
 }
 
-button {
-  padding: 11px 15px;
+button, select {
+  padding: 11px 14px;
   color: white;
   background: #263c4d;
   border: 1px solid #496477;
   border-radius: 7px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
-button:active {
-  background: #a83232;
+button:active { background: #a83232; }
+
+.speed {
+  margin-top: 14px;
+  color: #bdcbd5;
+  font-size: 13px;
 }
+
+input { width: 100%; margin-top: 8px; }
 
 .info {
-  padding: 0 15px 18px;
+  padding: 12px;
   color: #bdcbd5;
   font-size: 12px;
   line-height: 1.7;
 }
 
-#status {
-  color: #e3b76b;
+#status { color: #e3b76b; }
+
+.legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 10px;
 }
+
+.red { color: #ff5148; }
+.blue { color: #54bfff; }
 </style>
 
 <script type="importmap">
@@ -96,16 +97,33 @@ button:active {
 
 <div id="map"></div>
 
-<div class="controls">
-  <button onclick="zoomIn()">＋ Zoom</button>
-  <button onclick="zoomOut()">－ Zoom</button>
-  <button onclick="resetView()">Reset Kamera</button>
-  <button onclick="toggleRoute()">Jalur Pasukan</button>
+<div class="panel">
+  <div class="controls">
+    <button id="play">▶ Mulai</button>
+    <button id="pause">Ⅱ Jeda</button>
+    <button id="reset">↺ Reset</button>
+    <button id="routeButton">Jalur Pasukan</button>
+    <button id="cameraButton">Reset Kamera</button>
+  </div>
+
+  <div class="speed">
+    Kecepatan pergerakan pasukan
+    <select id="speed">
+      <option value="0.025">Lambat</option>
+      <option value="0.05" selected>Normal</option>
+      <option value="0.09">Cepat</option>
+    </select>
+  </div>
 </div>
 
 <div class="info">
-  <b>SIMULASI MEDAN SEJARAH</b><br>
-  Pegunungan • Sungai • Jalur Pasukan • Kota Bersejarah<br>
+  <b>SIMULASI PERGERAKAN PASUKAN</b>
+  <div class="legend">
+    <span class="red">● Pasukan Merah</span>
+    <span class="blue">● Pasukan Biru</span>
+  </div>
+  Pegunungan • Sungai • Jalur Pergerakan • Formasi Pasukan
+  <br>
   <span id="status">Memuat visualisasi 3D...</span>
 </div>
 
@@ -114,8 +132,8 @@ import * as THREE from 'three';
 import { OrbitControls } from
 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
-const status = document.getElementById('status');
 const container = document.getElementById('map');
+const status = document.getElementById('status');
 
 try {
 
@@ -136,78 +154,67 @@ try {
     antialias: true
   });
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.shadowMap.enabled = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-
   container.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.06;
   controls.target.set(0, 0, 0);
   controls.maxPolarAngle = Math.PI / 2.05;
   controls.minDistance = 7;
   controls.maxDistance = 42;
 
-  scene.add(new THREE.HemisphereLight(
-    0xc5e2f0, 0x35402b, 2
-  ));
+  scene.add(new THREE.HemisphereLight(0xc5e2f0, 0x35402b, 2));
 
-  const sunlight = new THREE.DirectionalLight(0xffdfb0, 2.5);
-  sunlight.position.set(-10, 25, 12);
-  sunlight.castShadow = true;
-  scene.add(sunlight);
+  const sun = new THREE.DirectionalLight(0xffdfb0, 2.5);
+  sun.position.set(-10, 25, 12);
+  sun.castShadow = true;
+  scene.add(sun);
 
-  // BENTUK PERMUKAAN DARATAN
+  // MEDAN 3D
 
   function height(x, z) {
-    return Math.sin(x * 0.35) * 1.0 +
+    return Math.sin(x * 0.35) +
       Math.cos(z * 0.4) * 0.8 +
       Math.sin((x + z) * 0.22) * 1.2 +
       Math.exp(-((x - 5) ** 2 + (z + 3) ** 2) / 15) * 2.8 +
       Math.exp(-((x + 6) ** 2 + (z - 5) ** 2) / 20) * 2;
   }
 
-  const terrainGeometry = new THREE.PlaneGeometry(
-    24, 24, 100, 100
-  );
+  const geo = new THREE.PlaneGeometry(24, 24, 100, 100);
+  geo.rotateX(-Math.PI / 2);
 
-  terrainGeometry.rotateX(-Math.PI / 2);
-
-  const positions = terrainGeometry.attributes.position;
+  const pos = geo.attributes.position;
   const colors = [];
 
-  for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i);
-    const z = positions.getZ(i);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
     const y = height(x, z);
 
-    positions.setY(i, y);
+    pos.setY(i, y);
 
     const color = new THREE.Color();
 
-    if (y > 2) {
-      color.set(0x85877b);
-    } else if (y > 1) {
-      color.set(0x71805b);
-    } else {
-      color.set(0x526b47);
-    }
+    if (y > 2) color.set(0x85877b);
+    else if (y > 1) color.set(0x71805b);
+    else color.set(0x526b47);
 
     colors.push(color.r, color.g, color.b);
   }
 
-  terrainGeometry.setAttribute(
+  geo.setAttribute(
     'color',
     new THREE.Float32BufferAttribute(colors, 3)
   );
 
-  terrainGeometry.computeVertexNormals();
+  geo.computeVertexNormals();
 
   const terrain = new THREE.Mesh(
-    terrainGeometry,
+    geo,
     new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 1,
@@ -219,87 +226,77 @@ try {
   terrain.castShadow = true;
   scene.add(terrain);
 
-  // GRID PETA
-
-  const grid = new THREE.GridHelper(
-    24, 24, 0x71858a, 0x344a43
-  );
-
+  const grid = new THREE.GridHelper(24, 24, 0x71858a, 0x344a43);
   grid.position.y = -0.08;
   scene.add(grid);
 
   // SUNGAI
 
   const riverPoints = [
-    [-11, -7], [-8, -4], [-5, -3],
-    [-2, -5], [1, -2], [4, 0],
-    [7, 2], [11, 5]
+    [-11,-7],[-8,-4],[-5,-3],[-2,-5],
+    [1,-2],[4,0],[7,2],[11,5]
   ].map(p => new THREE.Vector3(
-    p[0], height(p[0], p[1]) + 0.15, p[1]
+    p[0], height(p[0],p[1]) + 0.15, p[1]
   ));
 
   const riverCurve = new THREE.CatmullRomCurve3(riverPoints);
 
-  const river = new THREE.Mesh(
+  scene.add(new THREE.Mesh(
     new THREE.TubeGeometry(riverCurve, 120, 0.19, 8, false),
-    new THREE.MeshStandardMaterial({
-      color: 0x279bc1,
-      roughness: 0.3,
-      metalness: 0.2
-    })
-  );
-
-  scene.add(river);
-
-  // JALUR PERGERAKAN PASUKAN
-
-  const routePoints = [
-    [-9, 7], [-6, 5], [-3, 3],
-    [0, 4], [3, 2], [6, -1], [9, -4]
-  ].map(p => new THREE.Vector3(
-    p[0], height(p[0], p[1]) + 0.3, p[1]
+    new THREE.MeshStandardMaterial({ color: 0x279bc1 })
   ));
 
-  const routeCurve = new THREE.CatmullRomCurve3(routePoints);
+  // JALUR PASUKAN
 
-  const route = new THREE.Mesh(
-    new THREE.TubeGeometry(routeCurve, 120, 0.09, 8, false),
+  const redPoints = [
+    [-9,7],[-6,5],[-3,3],[0,4],[3,2],[6,-1],[9,-4]
+  ].map(p => new THREE.Vector3(
+    p[0], height(p[0],p[1]) + 0.3, p[1]
+  ));
+
+  const bluePoints = [
+    [9,7],[7,5],[5,3],[3,1],[1,-1],[-2,-3],[-5,-5]
+  ].map(p => new THREE.Vector3(
+    p[0], height(p[0],p[1]) + 0.3, p[1]
+  ));
+
+  const redCurve = new THREE.CatmullRomCurve3(redPoints);
+  const blueCurve = new THREE.CatmullRomCurve3(bluePoints);
+
+  const redRoute = new THREE.Mesh(
+    new THREE.TubeGeometry(redCurve, 120, 0.09, 8, false),
     new THREE.MeshStandardMaterial({
       color: 0xff453d,
       emissive: 0x65100c
     })
   );
 
-  scene.add(route);
+  const blueRoute = new THREE.Mesh(
+    new THREE.TubeGeometry(blueCurve, 120, 0.09, 8, false),
+    new THREE.MeshStandardMaterial({
+      color: 0x54bfff,
+      emissive: 0x103d70
+    })
+  );
+
+  scene.add(redRoute, blueRoute);
 
   // PENANDA KOTA
 
   function marker(x, z, name, color) {
-    const y = height(x, z);
-    const group = new THREE.Group();
+    const y = height(x,z);
 
     const pin = new THREE.Mesh(
       new THREE.SphereGeometry(0.25, 16, 16),
       new THREE.MeshStandardMaterial({
-        color: color,
+        color,
         emissive: color,
         emissiveIntensity: 0.25
       })
     );
 
-    pin.position.y = 0.35;
-    group.add(pin);
-
-    const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.035, 0.035, 0.35, 8),
-      new THREE.MeshStandardMaterial({ color: 0xffffff })
-    );
-
-    pole.position.y = 0.12;
-    group.add(pole);
-
-    group.position.set(x, y, z);
-    scene.add(group);
+    pin.position.set(x, y + 0.35, z);
+    scene.add(pin);
 
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -307,10 +304,10 @@ try {
 
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = 'rgba(10,20,28,0.85)';
-    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillRect(0,0,512,128);
     ctx.fillStyle = 'white';
     ctx.font = 'bold 48px Arial';
-    ctx.fillText(name, 15, 82);
+    ctx.fillText(name,15,82);
 
     const texture = new THREE.CanvasTexture(canvas);
 
@@ -321,64 +318,185 @@ try {
       })
     );
 
-    label.position.set(x, y + 1.4, z);
-    label.scale.set(3, 0.75, 1);
+    label.position.set(x,y + 1.4,z);
+    label.scale.set(3,0.75,1);
     scene.add(label);
   }
 
-  marker(-9, 7, 'KOTA ASAL', 0xffd166);
-  marker(9, -4, 'TUJUAN', 0xff4949);
-  marker(0, 4, 'POS PERJALANAN', 0x71d6a0);
+  marker(-9,7,'KOTA ASAL',0xffd166);
+  marker(9,-4,'TUJUAN',0xff4949);
+  marker(9,7,'WILAYAH BIRU',0x54bfff);
 
-  // KAMERA DAN TOMBOL
+  // MEMBUAT SIMBOL FORMASI PASUKAN
 
-  let routeVisible = true;
+  function createArmy(color) {
+    const group = new THREE.Group();
 
-  window.toggleRoute = () => {
-    routeVisible = !routeVisible;
-    route.visible = routeVisible;
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.65,0.65,0.12,24),
+      new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.3
+      })
+    );
 
-    status.textContent = routeVisible
+    base.position.y = 0.15;
+    group.add(base);
+
+    // Simbol prajurit berupa titik-titik formasi
+    const positions = [
+      [-0.3,0.28,-0.25],
+      [0,0.28,-0.25],
+      [0.3,0.28,-0.25],
+      [-0.3,0.28,0.1],
+      [0,0.28,0.1],
+      [0.3,0.28,0.1]
+    ];
+
+    positions.forEach(p => {
+      const soldier = new THREE.Mesh(
+        new THREE.SphereGeometry(0.12,12,12),
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: color,
+          emissiveIntensity: 0.5
+        })
+      );
+
+      soldier.position.set(p[0],p[1],p[2]);
+      group.add(soldier);
+    });
+
+    // Panah arah gerakan
+    const arrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.23,0.55,4),
+      new THREE.MeshStandardMaterial({
+        color: 0xffdf9b,
+        emissive: 0x664400
+      })
+    );
+
+    arrow.rotation.x = -Math.PI / 2;
+    arrow.position.set(0,0.35,0.85);
+    group.add(arrow);
+
+    scene.add(group);
+    return group;
+  }
+
+  const redArmies = [
+    createArmy(0xff453d),
+    createArmy(0xff453d),
+    createArmy(0xff453d)
+  ];
+
+  const blueArmies = [
+    createArmy(0x168de0),
+    createArmy(0x168de0),
+    createArmy(0x168de0)
+  ];
+
+  const allArmies = [
+    { group: redArmies[0], curve: redCurve, offset: 0 },
+    { group: redArmies[1], curve: redCurve, offset: 0.13 },
+    { group: redArmies[2], curve: redCurve, offset: 0.26 },
+    { group: blueArmies[0], curve: blueCurve, offset: 0 },
+    { group: blueArmies[1], curve: blueCurve, offset: 0.13 },
+    { group: blueArmies[2], curve: blueCurve, offset: 0.26 }
+  ];
+
+  let progress = 0;
+  let playing = false;
+  let speed = 0.05;
+  let routesVisible = true;
+
+  function updateArmies() {
+    allArmies.forEach(unit => {
+      let t = (progress + unit.offset) % 1;
+
+      const point = unit.curve.getPointAt(t);
+      const tangent = unit.curve.getTangentAt(t);
+
+      unit.group.position.copy(point);
+      unit.group.position.y += 0.12;
+
+      const direction = Math.atan2(tangent.x, tangent.z);
+      unit.group.rotation.y = direction;
+    });
+  }
+
+  updateArmies();
+
+  // TOMBOL KENDALI
+
+  document.getElementById('play').onclick = () => {
+    playing = true;
+    status.textContent = 'Pasukan sedang bergerak...';
+  };
+
+  document.getElementById('pause').onclick = () => {
+    playing = false;
+    status.textContent = 'Pergerakan pasukan dijeda';
+  };
+
+  document.getElementById('reset').onclick = () => {
+    playing = false;
+    progress = 0;
+    updateArmies();
+    status.textContent = 'Posisi pasukan dikembalikan';
+  };
+
+  document.getElementById('routeButton').onclick = () => {
+    routesVisible = !routesVisible;
+    redRoute.visible = routesVisible;
+    blueRoute.visible = routesVisible;
+    status.textContent = routesVisible
       ? 'Jalur pasukan ditampilkan'
       : 'Jalur pasukan disembunyikan';
   };
 
-  window.zoomIn = () => {
-    camera.position.multiplyScalar(0.85);
-  };
-
-  window.zoomOut = () => {
-    camera.position.multiplyScalar(1.15);
-  };
-
-  window.resetView = () => {
-    camera.position.set(17, 18, 21);
-    controls.target.set(0, 0, 0);
+  document.getElementById('cameraButton').onclick = () => {
+    camera.position.set(17,18,21);
+    controls.target.set(0,0,0);
     controls.update();
   };
 
-  // ANIMASI
+  document.getElementById('speed').onchange = e => {
+    speed = Number(e.target.value);
+  };
+
+  // ANIMASI UTAMA
 
   function animate() {
     requestAnimationFrame(animate);
+
+    if (playing) {
+      progress += speed * 0.001;
+
+      if (progress >= 1) progress = 0;
+
+      updateArmies();
+    }
+
     controls.update();
-    renderer.render(scene, camera);
+    renderer.render(scene,camera);
   }
 
   animate();
 
   window.addEventListener('resize', () => {
-    const width = container.clientWidth;
-    const height = container.clientHeight;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
 
-    camera.aspect = width / height;
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(width, height);
+    renderer.setSize(w,h);
   });
 
   status.textContent = 'Visualisasi 3D siap digunakan';
 
-} catch (error) {
+} catch(error) {
   console.error(error);
   status.textContent = 'Gagal memuat peta: ' + error.message;
 }
