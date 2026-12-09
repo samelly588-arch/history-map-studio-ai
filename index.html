@@ -1,0 +1,205 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HISTORY MAP STUDIO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:white;font-family:Arial,sans-serif}
+header{padding:16px;background:#17232d;border-bottom:1px solid #354653}
+h2{margin:0;font-size:19px;letter-spacing:1px}
+header p{font-size:12px;color:#aab9c5;margin:6px 0 0}
+#map{height:68vh;min-height:400px;width:100%;display:block}
+.controls{padding:14px;display:flex;gap:9px;flex-wrap:wrap}
+button{background:#263c4d;color:white;border:1px solid #496477;padding:11px 15px;border-radius:7px}
+button:active{background:#a83232}
+.info{padding:0 15px 18px;font-size:12px;color:#bdcbd5;line-height:1.6}
+#status{color:#e3b76b}
+</style>
+</head>
+<body>
+<header>
+<h2>HISTORY MAP STUDIO</h2>
+<p>3D HISTORICAL CAMPAIGN VISUALIZER</p>
+</header>
+<div id="map"></div>
+<div class="controls">
+<button onclick="zoomIn()">＋ Zoom</button>
+<button onclick="zoomOut()">－ Zoom</button>
+<button onclick="resetView()">Reset Kamera</button>
+<button onclick="toggleRoute()">Jalur Pasukan</button>
+</div>
+<div class="info">
+<b>SIMULASI MEDAN SEJARAH</b><br>
+Pegunungan • Sungai • Jalur Perjalanan • Penanda Lokasi<br>
+<span id="status">Memuat visualisasi 3D...</span>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const container=document.getElementById('map');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x101b25);
+scene.fog=new THREE.Fog(0x101b25,25,65);
+
+const camera=new THREE.PerspectiveCamera(45,container.clientWidth/container.clientHeight,0.1,200);
+camera.position.set(15,17,20);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(container.clientWidth,container.clientHeight);
+renderer.shadowMap.enabled=true;
+container.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.target.set(0,0,0);
+controls.maxPolarAngle=Math.PI/2.05;
+controls.minDistance=7;
+controls.maxDistance=42;
+
+scene.add(new THREE.HemisphereLight(0xb9d8e8,0x35402b,2));
+const sun=new THREE.DirectionalLight(0xffdfb0,2.5);
+sun.position.set(-10,20,12);
+sun.castShadow=true;
+scene.add(sun);
+
+function height(x,z){
+ return Math.sin(x*.35)*1.0+
+ Math.cos(z*.4)*.8+
+ Math.sin((x+z)*.22)*1.2+
+ Math.exp(-((x-5)**2+(z+3)**2)/15)*2.8+
+ Math.exp(-((x+6)**2+(z-5)**2)/20)*2;
+}
+
+const size=24,segments=100;
+const geo=new THREE.PlaneGeometry(size,size,segments,segments);
+geo.rotateX(-Math.PI/2);
+const pos=geo.attributes.position;
+const colors=[];
+for(let i=0;i<pos.count;i++){
+ const x=pos.getX(i),z=pos.getZ(i);
+ const y=height(x,z);
+ pos.setY(i,y);
+ const color=new THREE.Color();
+ if(y>2)color.set(0x777c70);
+ else if(y>1)color.set(0x62765b);
+ else color.set(0x526b47);
+ colors.push(color.r,color.g,color.b);
+}
+geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+geo.computeVertexNormals();
+const terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+ vertexColors:true,roughness:1,flatShading:true
+}));
+terrain.receiveShadow=true;
+terrain.castShadow=true;
+scene.add(terrain);
+
+const grid=new THREE.GridHelper(24,24,0x71858a,0x344a43);
+grid.position.y=-.08;
+scene.add(grid);
+
+// Sungai
+const riverPoints=[
+ [-11,0,-7],[-8,0,-4],[-5,0,-3],
+ [-2,0,-5],[1,0,-2],[4,0,0],
+ [7,0,2],[11,0,5]
+].map(p=>new THREE.Vector3(p[0],height(p[0],p[2])+.13,p[2]));
+const riverCurve=new THREE.CatmullRomCurve3(riverPoints);
+const river=new THREE.Mesh(
+ new THREE.TubeGeometry(riverCurve,100,.18,8,false),
+ new THREE.MeshStandardMaterial({color:0x279bc1,roughness:.3})
+);
+scene.add(river);
+
+// Jalur pasukan
+const routePoints=[
+ [-9,0,7],[-6,0,5],[-3,0,3],[0,0,4],[3,0,2],[6,0,-1],[9,0,-4]
+].map(p=>new THREE.Vector3(p[0],height(p[0],p[2])+.28,p[2]));
+const routeCurve=new THREE.CatmullRomCurve3(routePoints);
+const routeGeo=new THREE.TubeGeometry(routeCurve,120,.075,8,false);
+const routeMat=new THREE.MeshStandardMaterial({color:0xff453d,emissive:0x65100c});
+const route=new THREE.Mesh(routeGeo,routeMat);
+scene.add(route);
+
+// Penanda lokasi
+function marker(x,z,name,color){
+ const y=height(x,z);
+ const group=new THREE.Group();
+ const pin=new THREE.Mesh(
+  new THREE.SphereGeometry(.25,16,16),
+  new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.25})
+ );
+ pin.position.y=.35;
+ group.add(pin);
+ const pole=new THREE.Mesh(
+  new THREE.CylinderGeometry(.035,.035,.35,8),
+  new THREE.MeshStandardMaterial({color:0xffffff})
+ );
+ pole.position.y=.12;
+ group.add(pole);
+ group.position.set(x,y,z);
+ scene.add(group);
+ const canvas=document.createElement('canvas');
+ canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='rgba(10,20,28,.8)';
+ ctx.fillRect(0,0,512,128);
+ ctx.fillStyle='white';
+ ctx.font='bold 48px Arial';
+ ctx.fillText(name,15,82);
+ const texture=new THREE.CanvasTexture(canvas);
+ const label=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true}));
+ label.position.set(x,y+1.4,z);
+ label.scale.set(3,0.75,1);
+ scene.add(label);
+}
+marker(-9,7,'KOTA ASAL',0xffd166);
+marker(9,-4,'TUJUAN',0xff4949);
+marker(0,4,'POS PERJALANAN',0x71d6a0);
+
+const ground=new THREE.Mesh(
+ new THREE.PlaneGeometry(200,200),
+ new THREE.MeshStandardMaterial({color:0x17251d,roughness:1})
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.5;
+scene.add(ground);
+
+let routeVisible=true;
+window.toggleRoute=()=>{
+ routeVisible=!routeVisible;
+ route.visible=routeVisible;
+ document.getElementById('status').textContent=
+ routeVisible?'Jalur pasukan ditampilkan':'Jalur pasukan disembunyikan';
+};
+window.zoomIn=()=>{camera.position.multiplyScalar(.85)};
+window.zoomOut=()=>{camera.position.multiplyScalar(1.15)};
+window.resetView=()=>{
+ camera.position.set(15,17,20);
+ controls.target.set(0,0,0);
+ controls.update();
+};
+
+function animate(){
+ requestAnimationFrame(animate);
+ controls.update();
+ renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+ const w=container.clientWidth,h=container.clientHeight;
+ camera.aspect=w/h;
+ camera.updateProjectionMatrix();
+ renderer.setSize(w,h);
+});
+document.getElementById('status').textContent='Visualisasi 3D siap digunakan';
+</script>
+</body>
+</html>
