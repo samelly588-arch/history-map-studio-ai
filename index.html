@@ -22,8 +22,17 @@ header {
   border-bottom: 1px solid #354653;
 }
 
-h2 { margin: 0; font-size: 20px; letter-spacing: 1px; }
-header p { margin: 6px 0 0; color: #aab9c5; font-size: 12px; }
+h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+
+header p {
+  margin: 6px 0 0;
+  color: #aab9c5;
+  font-size: 12px;
+}
 
 #map {
   width: 100%;
@@ -31,7 +40,11 @@ header p { margin: 6px 0 0; color: #aab9c5; font-size: 12px; }
   min-height: 340px;
 }
 
-#map canvas { display: block; }
+#map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
 .panel { padding: 12px; }
 
@@ -58,7 +71,7 @@ button:active { background: #a83232; }
   font-size: 13px;
 }
 
-input { width: 100%; margin-top: 8px; }
+select { margin-top: 8px; }
 
 .info {
   padding: 12px;
@@ -108,10 +121,11 @@ input { width: 100%; margin-top: 8px; }
 
   <div class="speed">
     Kecepatan pergerakan pasukan
+    <br>
     <select id="speed">
-      <option value="0.025">Lambat</option>
-      <option value="0.05" selected>Normal</option>
-      <option value="0.09">Cepat</option>
+      <option value="0.35">Lambat</option>
+      <option value="0.65" selected>Normal</option>
+      <option value="1.0">Cepat</option>
     </select>
   </div>
 </div>
@@ -167,7 +181,9 @@ try {
   controls.minDistance = 7;
   controls.maxDistance = 42;
 
-  scene.add(new THREE.HemisphereLight(0xc5e2f0, 0x35402b, 2));
+  scene.add(new THREE.HemisphereLight(
+    0xc5e2f0, 0x35402b, 2
+  ));
 
   const sun = new THREE.DirectionalLight(0xffdfb0, 2.5);
   sun.position.set(-10, 25, 12);
@@ -226,7 +242,10 @@ try {
   terrain.castShadow = true;
   scene.add(terrain);
 
-  const grid = new THREE.GridHelper(24, 24, 0x71858a, 0x344a43);
+  const grid = new THREE.GridHelper(
+    24, 24, 0x71858a, 0x344a43
+  );
+
   grid.position.y = -0.08;
   scene.add(grid);
 
@@ -241,10 +260,15 @@ try {
 
   const riverCurve = new THREE.CatmullRomCurve3(riverPoints);
 
-  scene.add(new THREE.Mesh(
+  const river = new THREE.Mesh(
     new THREE.TubeGeometry(riverCurve, 120, 0.19, 8, false),
-    new THREE.MeshStandardMaterial({ color: 0x279bc1 })
-  ));
+    new THREE.MeshStandardMaterial({
+      color: 0x279bc1,
+      roughness: 0.3
+    })
+  );
+
+  scene.add(river);
 
   // JALUR PASUKAN
 
@@ -327,7 +351,7 @@ try {
   marker(9,-4,'TUJUAN',0xff4949);
   marker(9,7,'WILAYAH BIRU',0x54bfff);
 
-  // MEMBUAT SIMBOL FORMASI PASUKAN
+  // SIMBOL FORMASI PASUKAN
 
   function createArmy(color) {
     const group = new THREE.Group();
@@ -344,7 +368,6 @@ try {
     base.position.y = 0.15;
     group.add(base);
 
-    // Simbol prajurit berupa titik-titik formasi
     const positions = [
       [-0.3,0.28,-0.25],
       [0,0.28,-0.25],
@@ -368,7 +391,6 @@ try {
       group.add(soldier);
     });
 
-    // Panah arah gerakan
     const arrow = new THREE.Mesh(
       new THREE.ConeGeometry(0.23,0.55,4),
       new THREE.MeshStandardMaterial({
@@ -406,14 +428,16 @@ try {
     { group: blueArmies[2], curve: blueCurve, offset: 0.26 }
   ];
 
+  // PENGATURAN ANIMASI
+
   let progress = 0;
   let playing = false;
-  let speed = 0.05;
+  let speed = 0.65;
   let routesVisible = true;
 
   function updateArmies() {
     allArmies.forEach(unit => {
-      let t = (progress + unit.offset) % 1;
+      const t = (progress + unit.offset) % 1;
 
       const point = unit.curve.getPointAt(t);
       const tangent = unit.curve.getTangentAt(t);
@@ -421,8 +445,9 @@ try {
       unit.group.position.copy(point);
       unit.group.position.y += 0.12;
 
-      const direction = Math.atan2(tangent.x, tangent.z);
-      unit.group.rotation.y = direction;
+      unit.group.rotation.y = Math.atan2(
+        tangent.x, tangent.z
+      );
     });
   }
 
@@ -451,6 +476,7 @@ try {
     routesVisible = !routesVisible;
     redRoute.visible = routesVisible;
     blueRoute.visible = routesVisible;
+
     status.textContent = routesVisible
       ? 'Jalur pasukan ditampilkan'
       : 'Jalur pasukan disembunyikan';
